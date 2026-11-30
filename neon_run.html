@@ -592,7 +592,7 @@
     button.setAttribute('aria-pressed', String(!musicMuted));
   };
 
-  function playMusicTone(freq, type, duration, volume = 0.035) {
+  function playMusicTone(freq, type, duration, volume = 0.035, slide = 0) {
     if (!audioCtx || musicMuted || document.hidden) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
@@ -600,6 +600,7 @@
     const filter = audioCtx.createBiquadFilter();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slide), now + duration);
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(type === 'triangle' ? 2600 : 1900, now);
     gain.gain.setValueAtTime(0.0001, now);
@@ -643,11 +644,11 @@
   function triggerBeatStep() {
     if (state !== 'PLAYING' || document.hidden) return;
     if (step % 2 === 0) {
-      playTone(130, 'sine', 0.14, 0.22, 32);
+      playMusicTone(130, 'sine', 0.14, 0.16, 32);
       spawnBeatEntities(step);
     }
     const note = BASS_NOTES[step % BASS_NOTES.length];
-    playTone(note, 'sawtooth', 0.16, 0.065);
+    playMusicTone(note, 'sawtooth', 0.19, 0.045);
     const melodyIndex = step % LEAD_NOTES.length;
     if (melodyIndex % 2 === 0) {
       playMusicTone(LEAD_NOTES[melodyIndex], 'triangle', 0.205, 0.038);
@@ -658,7 +659,7 @@
       chord.forEach((hz, index) => playMusicTone(hz, 'sine', 0.72, index === 0 ? 0.018 : 0.012));
     }
     if (step % 2 === 1) {
-      playTone(6000, 'square', 0.03, 0.018);
+      playMusicTone(6000, 'square', 0.03, 0.012);
     }
     step++;
   }
