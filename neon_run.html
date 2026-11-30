@@ -119,6 +119,17 @@
       padding: 8px 14px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
     }
     #muteBtn:hover { background: var(--ball); color: #04040d; }
+    #musicBtn {
+      pointer-events:auto; cursor:pointer;
+      background:linear-gradient(120deg,rgba(0,243,255,.12),rgba(255,0,127,.12));
+      border:1px solid rgba(0,243,255,.5); color:var(--ball);
+      font-family:'Orbitron',sans-serif;font-size:.7rem;font-weight:700;
+      letter-spacing:1.2px;padding:8px 14px;
+      clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px);
+      margin-left:8px;transition:background .18s,box-shadow .18s;
+    }
+    #musicBtn:hover {background:var(--ball);color:#04040d;box-shadow:0 0 16px rgba(0,243,255,.28)}
+    #musicBtn[aria-pressed="true"] {box-shadow:0 0 12px rgba(0,243,255,.2)}
 
     /* INTERACTIVE COLORFUL OVERLAY BACKDROP */
     .overlay {
@@ -351,7 +362,10 @@
           <div class="speed-bar"></div>
         </div>
       </div>
-      <button id="muteBtn">SFX: ON</button>
+      <div class="audio-controls">
+        <button id="musicBtn" aria-pressed="true">MUSIC: ON</button>
+        <button id="muteBtn">SFX: ON</button>
+      </div>
     </div>
   </div>
 
@@ -552,6 +566,7 @@
   let beatInterval = null;
   let step = 0;
   let muted = false;
+  let musicMuted = false;
 
   function initAudio() {
     if (!audioCtx) {
@@ -568,6 +583,34 @@
     muted = !muted;
     document.getElementById('muteBtn').textContent = muted ? 'SFX: OFF' : 'SFX: ON';
   };
+
+  document.getElementById('musicBtn').onclick = () => {
+    initAudio();
+    musicMuted = !musicMuted;
+    const button = document.getElementById('musicBtn');
+    button.textContent = musicMuted ? 'MUSIC: OFF' : 'MUSIC: ON';
+    button.setAttribute('aria-pressed', String(!musicMuted));
+  };
+
+  function playMusicTone(freq, type, duration, volume = 0.035) {
+    if (!audioCtx || musicMuted || document.hidden) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(type === 'triangle' ? 2600 : 1900, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.025);
+  }
 
   function playTone(freq, type, duration, vol = 0.12, slide = 0) {
     if (!audioCtx || muted || document.hidden) return;
@@ -586,6 +629,10 @@
   }
 
   const BASS_NOTES = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42];
+  // Original Neon Run synthwave hook: a repeating 16-step night-drive melody.
+  const LEAD_NOTES = [440, 523.25, 659.25, 523.25, 392, 493.88, 587.33, 493.88,
+    349.23, 440, 523.25, 659.25, 392, 493.88, 587.33, 698.46];
+  const PAD_CHORDS = [[220,261.63,329.63],[196,246.94,293.66],[174.61,220,261.63],[196,246.94,293.66]];
   function stopMusic() {
     if (beatInterval !== null) {
       clearInterval(beatInterval);
@@ -601,6 +648,15 @@
     }
     const note = BASS_NOTES[step % BASS_NOTES.length];
     playTone(note, 'sawtooth', 0.16, 0.065);
+    const melodyIndex = step % LEAD_NOTES.length;
+    if (melodyIndex % 2 === 0) {
+      playMusicTone(LEAD_NOTES[melodyIndex], 'triangle', 0.205, 0.038);
+      playMusicTone(LEAD_NOTES[melodyIndex] * 2, 'sine', 0.12, 0.009);
+    }
+    if (melodyIndex % 4 === 0) {
+      const chord = PAD_CHORDS[Math.floor(melodyIndex / 4) % PAD_CHORDS.length];
+      chord.forEach((hz, index) => playMusicTone(hz, 'sine', 0.72, index === 0 ? 0.018 : 0.012));
+    }
     if (step % 2 === 1) {
       playTone(6000, 'square', 0.03, 0.018);
     }
